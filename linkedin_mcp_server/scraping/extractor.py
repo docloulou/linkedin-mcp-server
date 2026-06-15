@@ -46,7 +46,9 @@ logger = logging.getLogger(__name__)
 
 WaitUntil = Literal["commit", "domcontentloaded", "load", "networkidle"]
 
-# Pacing between page navigations
+# Fallback pacing between page navigations when the extractor is constructed
+# without an explicit nav_delay (e.g. unit tests). The server passes
+# BrowserConfig.nav_delay via LinkedInExtractor(nav_delay=...).
 _NAV_DELAY = 2.0
 
 # Backoff before retrying a temporarily blocked page
@@ -671,8 +673,12 @@ def strip_conversation_chrome(text: str, locale: str = "en") -> str:
 class LinkedInExtractor:
     """Extracts LinkedIn page content via navigate-scroll-innerText pattern."""
 
-    def __init__(self, page: Page):
+    def __init__(self, page: Page, *, nav_delay: float | None = None):
         self._page = page
+        # Pacing between section navigations. Falls back to the module default
+        # when not supplied (e.g. in unit tests that construct the extractor
+        # directly); the server wires this from BrowserConfig.nav_delay.
+        self._nav_delay = _NAV_DELAY if nav_delay is None else nav_delay
 
     @staticmethod
     def _normalize_body_marker(value: Any) -> str:
@@ -808,11 +814,6 @@ class LinkedInExtractor:
         self._page.on("framenavigated", record_navigation)
         listener_registered = True
         try:
-            await record_page_trace(
-                self._page,
-                "extractor-before-goto",
-                extra={"target_url": url, "wait_until": wait_until},
-            )
             try:
                 await self._page.goto(url, wait_until=wait_until, timeout=30000)
                 await stabilize_navigation(f"goto {url}", logger)
@@ -860,6 +861,7 @@ class LinkedInExtractor:
                         "error": f"{type(exc).__name__}: {exc}",
                         "hops": hops,
                     },
+                    capture_screenshot=True,
                 )
                 await self._log_navigation_failure(url, wait_until, exc, hops)
                 await self._raise_if_auth_barrier(url, navigation_error=exc)
@@ -888,6 +890,7 @@ class LinkedInExtractor:
                 self._page,
                 "extractor-auth-barrier",
                 extra={"target_url": url, "barrier": barrier},
+                capture_screenshot=True,
             )
             logger.warning("Authentication barrier detected on %s: %s", url, barrier)
             raise AuthenticationError(
@@ -1671,7 +1674,7 @@ class LinkedInExtractor:
         try:
             for i, (section_name, suffix, is_overlay) in enumerate(requested_ordered):
                 if i > 0:
-                    await asyncio.sleep(_NAV_DELAY)
+                    await asyncio.sleep(self._nav_delay)
 
                 url = base_url + suffix
                 try:
@@ -2321,7 +2324,7 @@ class LinkedInExtractor:
                 continue
 
             if not first_show_all:
-                await asyncio.sleep(_NAV_DELAY)
+                await asyncio.sleep(self._nav_delay)
             first_show_all = False
 
             try:
@@ -2803,7 +2806,7 @@ class LinkedInExtractor:
         try:
             for i, (section_name, suffix, is_overlay) in enumerate(requested_ordered):
                 if i > 0:
-                    await asyncio.sleep(_NAV_DELAY)
+                    await asyncio.sleep(self._nav_delay)
 
                 url = base_url + suffix
                 try:
@@ -3151,7 +3154,7 @@ class LinkedInExtractor:
                 break
 
             if page_num > 0:
-                await asyncio.sleep(_NAV_DELAY)
+                await asyncio.sleep(self._nav_delay)
 
             url = (
                 base_url

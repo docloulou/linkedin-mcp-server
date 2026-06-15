@@ -33,6 +33,10 @@ class BrowserConfig:
     viewport_width: int = 1280
     viewport_height: int = 720
     default_timeout: int = 5000  # Milliseconds for page operations
+    # Seconds to pause between section navigations within a single scrape. Acts
+    # as anti-rate-limit pacing; lower it to speed up multi-section scrapes at
+    # the cost of a higher throttling/ban risk.
+    nav_delay: float = 2.0
     chrome_path: str | None = None  # Path to Chrome/Chromium executable
     user_data_dir: str = "~/.linkedin-mcp/profile"  # Persistent browser profile
     # Remote Chrome DevTools Protocol endpoint (e.g. browser-use). When set, the
@@ -57,6 +61,10 @@ class BrowserConfig:
         if self.default_timeout <= 0:
             raise ConfigurationError(
                 f"default_timeout must be positive, got {self.default_timeout}"
+            )
+        if not (math.isfinite(self.nav_delay) and self.nav_delay >= 0):
+            raise ConfigurationError(
+                f"nav_delay must be a non-negative finite number, got {self.nav_delay}"
             )
         if self.viewport_width <= 0 or self.viewport_height <= 0:
             raise ConfigurationError(

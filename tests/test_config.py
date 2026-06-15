@@ -26,6 +26,19 @@ class TestBrowserConfig:
         with pytest.raises(ConfigurationError):
             BrowserConfig(slow_mo=-1).validate()
 
+    def test_nav_delay_default(self):
+        assert BrowserConfig().nav_delay == 2.0
+
+    def test_validate_accepts_zero_nav_delay(self):
+        BrowserConfig(nav_delay=0).validate()  # No error
+
+    @pytest.mark.parametrize(
+        "bad_value", [-0.5, float("nan"), float("inf"), float("-inf")]
+    )
+    def test_validate_invalid_nav_delay(self, bad_value):
+        with pytest.raises(ConfigurationError, match="nav_delay"):
+            BrowserConfig(nav_delay=bad_value).validate()
+
     def test_cdp_defaults(self):
         config = BrowserConfig()
         assert config.cdp_endpoint is None
@@ -249,6 +262,61 @@ class TestLoaders:
     def test_load_from_args_invalid_tool_timeout(self, monkeypatch, bad_value):
         monkeypatch.setattr(
             "sys.argv", ["linkedin-mcp-server", "--tool-timeout", bad_value]
+        )
+        from linkedin_mcp_server.config.loaders import load_from_args
+
+        with pytest.raises(SystemExit):
+            load_from_args(AppConfig())
+
+    def test_load_from_env_nav_delay(self, monkeypatch):
+        monkeypatch.setenv("NAV_DELAY", "0.5")
+        from linkedin_mcp_server.config.loaders import load_from_env
+
+        config = load_from_env(AppConfig())
+        assert config.browser.nav_delay == 0.5
+
+    def test_load_from_env_nav_delay_zero(self, monkeypatch):
+        monkeypatch.setenv("NAV_DELAY", "0")
+        from linkedin_mcp_server.config.loaders import load_from_env
+
+        config = load_from_env(AppConfig())
+        assert config.browser.nav_delay == 0.0
+
+    def test_load_from_env_invalid_nav_delay_non_numeric(self, monkeypatch):
+        monkeypatch.setenv("NAV_DELAY", "abc")
+        from linkedin_mcp_server.config.loaders import load_from_env
+
+        with pytest.raises(ConfigurationError, match="Invalid NAV_DELAY"):
+            load_from_env(AppConfig())
+
+    @pytest.mark.parametrize("bad_value", ["-1", "nan", "inf", "-inf"])
+    def test_load_from_env_invalid_nav_delay_non_finite_or_negative(
+        self, monkeypatch, bad_value
+    ):
+        monkeypatch.setenv("NAV_DELAY", bad_value)
+        from linkedin_mcp_server.config.loaders import load_from_env
+
+        with pytest.raises(ConfigurationError, match="Invalid NAV_DELAY"):
+            load_from_env(AppConfig())
+
+    def test_load_from_args_nav_delay(self, monkeypatch):
+        monkeypatch.setattr("sys.argv", ["linkedin-mcp-server", "--nav-delay", "0.5"])
+        from linkedin_mcp_server.config.loaders import load_from_args
+
+        config = load_from_args(AppConfig())
+        assert config.browser.nav_delay == 0.5
+
+    def test_load_from_args_nav_delay_zero(self, monkeypatch):
+        monkeypatch.setattr("sys.argv", ["linkedin-mcp-server", "--nav-delay", "0"])
+        from linkedin_mcp_server.config.loaders import load_from_args
+
+        config = load_from_args(AppConfig())
+        assert config.browser.nav_delay == 0.0
+
+    @pytest.mark.parametrize("bad_value", ["-1", "abc", "nan", "-inf"])
+    def test_load_from_args_invalid_nav_delay(self, monkeypatch, bad_value):
+        monkeypatch.setattr(
+            "sys.argv", ["linkedin-mcp-server", "--nav-delay", bad_value]
         )
         from linkedin_mcp_server.config.loaders import load_from_args
 

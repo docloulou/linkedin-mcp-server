@@ -104,6 +104,58 @@ async def test_reset_trace_state_resets_step_counter(monkeypatch, tmp_path):
     assert second_payload["step_id"] == 1
 
 
+def _make_trace_page():
+    page = MagicMock()
+    page.url = "https://www.linkedin.com/feed/"
+    page.title = AsyncMock(return_value="LinkedIn")
+    page.evaluate = AsyncMock(return_value="Feed")
+    locator = MagicMock()
+    locator.count = AsyncMock(return_value=0)
+    page.locator = MagicMock(return_value=locator)
+    page.context.cookies = AsyncMock(return_value=[])
+    page.screenshot = AsyncMock()
+    return page
+
+
+def _last_payload():
+    trace_dir = get_trace_dir()
+    assert trace_dir is not None
+    return json.loads((trace_dir / "trace.jsonl").read_text().splitlines()[-1])
+
+
+@pytest.mark.asyncio
+async def test_on_error_mode_skips_screenshot_on_happy_path(monkeypatch, tmp_path):
+    monkeypatch.setenv("USER_DATA_DIR", str(tmp_path / "profile"))
+    page = _make_trace_page()
+
+    await record_page_trace(page, "happy")
+
+    page.screenshot.assert_not_awaited()
+    assert _last_payload()["screenshot"] is None
+
+
+@pytest.mark.asyncio
+async def test_on_error_mode_captures_screenshot_when_opted_in(monkeypatch, tmp_path):
+    monkeypatch.setenv("USER_DATA_DIR", str(tmp_path / "profile"))
+    page = _make_trace_page()
+
+    await record_page_trace(page, "failure", capture_screenshot=True)
+
+    page.screenshot.assert_awaited_once()
+    assert _last_payload()["screenshot"] is not None
+
+
+@pytest.mark.asyncio
+async def test_always_mode_captures_screenshot_on_happy_path(monkeypatch, tmp_path):
+    monkeypatch.setenv("USER_DATA_DIR", str(tmp_path / "profile"))
+    monkeypatch.setenv("LINKEDIN_TRACE_MODE", "always")
+    page = _make_trace_page()
+
+    await record_page_trace(page, "happy")
+
+    page.screenshot.assert_awaited_once()
+
+
 def test_safe_source_profile_dir_ignores_generic_env_fallback(monkeypatch):
     monkeypatch.setenv("USER_DATA_DIR", "/tmp/unrelated-user-data")
     monkeypatch.setattr(

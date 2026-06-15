@@ -16,6 +16,7 @@ from linkedin_mcp_server.scraping.connection import (
 from linkedin_mcp_server.scraping.extractor import (
     ExtractedSection,
     LinkedInExtractor,
+    _NAV_DELAY,
     _RATE_LIMITED_MSG,
     _build_feed_references,
     _truncate_linkedin_noise,
@@ -32,6 +33,22 @@ def extracted(
 ) -> ExtractedSection:
     """Create an ExtractedSection for tests."""
     return ExtractedSection(text=text, references=references or [], error=error)
+
+
+class TestNavDelayWiring:
+    """The extractor's inter-section pacing is configurable per instance."""
+
+    def test_defaults_to_module_constant(self):
+        page = MagicMock()
+        assert LinkedInExtractor(page)._nav_delay == _NAV_DELAY
+
+    def test_explicit_nav_delay_overrides_default(self):
+        page = MagicMock()
+        assert LinkedInExtractor(page, nav_delay=0.5)._nav_delay == 0.5
+
+    def test_zero_nav_delay_is_respected(self):
+        page = MagicMock()
+        assert LinkedInExtractor(page, nav_delay=0)._nav_delay == 0
 
 
 class TestBuildJobSearchUrl:

@@ -12,6 +12,7 @@ from linkedin_mcp_server.bootstrap import (
     invalidate_auth_and_trigger_relogin,
     invalidate_browser_setup,
 )
+from linkedin_mcp_server.config import get_config
 from linkedin_mcp_server.core.exceptions import AuthenticationError, NetworkError
 from linkedin_mcp_server.drivers.browser import (
     close_browser,
@@ -98,7 +99,7 @@ async def get_ready_extractor(
         await ensure_tool_ready_or_raise(tool_name, ctx)
         browser = await get_or_create_browser()
         await ensure_authenticated()
-        return LinkedInExtractor(browser.page)
+        return LinkedInExtractor(browser.page, nav_delay=get_config().browser.nav_delay)
     except AuthenticationError as e:
         await handle_auth_error(e, ctx)  # always raises
     except Exception as e:

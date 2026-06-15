@@ -114,17 +114,41 @@ def _safe_source_profile_dir() -> Path:
         return Path("~/.linkedin-mcp/profile").expanduser()
 
 
+def _should_capture_screenshot(capture_screenshot: bool | None) -> bool:
+    """Decide whether a step should persist a (relatively costly) screenshot.
+
+    Screenshots are the dominant per-step cost. In the default ``on_error``
+    mode we skip them on the happy path (``capture_screenshot is None``) and
+    only capture when a caller explicitly opts in — typically the error paths,
+    which pass ``True`` so a failure still yields a visual artifact. ``always``
+    mode keeps every screenshot for full tracing.
+    """
+    if capture_screenshot is not None:
+        return capture_screenshot
+    return _trace_mode() == "always"
+
+
 async def record_page_trace(
-    page: Any, step: str, *, extra: dict[str, Any] | None = None
+    page: Any,
+    step: str,
+    *,
+    extra: dict[str, Any] | None = None,
+    capture_screenshot: bool | None = None,
 ) -> None:
-    """Persist a screenshot and basic page state when trace capture is enabled."""
+    """Persist basic page state (and, when warranted, a screenshot).
+
+    Lightweight metadata (url, title, body marker, cookies) is always recorded
+    when tracing is enabled. The full-page screenshot — the expensive part — is
+    only taken when ``_should_capture_screenshot`` allows it, so successful
+    runs in the default ``on_error`` mode no longer pay a screenshot per step.
+    """
     trace_dir = get_trace_dir()
     if trace_dir is None:
         return
 
+    want_screenshot = _should_capture_screenshot(capture_screenshot)
+
     secure_mkdir(trace_dir)
-    screenshot_dir = trace_dir / "screens"
-    secure_mkdir(screenshot_dir)
     step_id = next(_TRACE_COUNTER)
     slug = _slugify_step(step) or "step"
 
@@ -159,13 +183,16 @@ async def record_page_trace(
         }
     )
 
-    screenshot_path = screenshot_dir / f"{step_id:03d}-{slug}.png"
     screenshot: str | None = None
-    try:
-        await page.screenshot(path=str(screenshot_path), full_page=True)
-        screenshot = str(screenshot_path)
-    except Exception as exc:  # pragma: no cover - best effort diagnostics
-        screenshot = f"<error: {exc}>"
+    if want_screenshot:
+        screenshot_dir = trace_dir / "screens"
+        secure_mkdir(screenshot_dir)
+        screenshot_path = screenshot_dir / f"{step_id:03d}-{slug}.png"
+        try:
+            await page.screenshot(path=str(screenshot_path), full_page=True)
+            screenshot = str(screenshot_path)
+        except Exception as exc:  # pragma: no cover - best effort diagnostics
+            screenshot = f"<error: {exc}>"
 
     payload = {
         "step_id": step_id,

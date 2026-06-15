@@ -48,6 +48,16 @@ def positive_float(value: str) -> float:
     return fvalue
 
 
+def nonnegative_float(value: str) -> float:
+    """Argparse type for non-negative finite floats (0 allowed)."""
+    fvalue = float(value)
+    if not (math.isfinite(fvalue) and fvalue >= 0):
+        raise argparse.ArgumentTypeError(
+            f"must be a non-negative finite number, got {value}"
+        )
+    return fvalue
+
+
 class EnvironmentKeys:
     """Environment variable names used by the application."""
 
@@ -64,6 +74,7 @@ class EnvironmentKeys:
     CHROME_PATH = "CHROME_PATH"
     USER_DATA_DIR = "USER_DATA_DIR"
     TOOL_TIMEOUT = "TOOL_TIMEOUT"
+    NAV_DELAY = "NAV_DELAY"
     CDP_ENDPOINT = "CDP_ENDPOINT"
     CDP_URL = "CDP_URL"
     CDP_PERSISTENT = "CDP_PERSISTENT"
@@ -140,6 +151,21 @@ def load_from_env(config: AppConfig) -> AppConfig:
                 f"Invalid TOOL_TIMEOUT: '{tool_timeout_env}'. Must be a positive finite number."
             )
         config.server.tool_timeout_seconds = tool_timeout_value
+
+    # Pacing between section navigations (also validated in BrowserConfig.validate())
+    if nav_delay_env := os.environ.get(EnvironmentKeys.NAV_DELAY):
+        try:
+            nav_delay_value = float(nav_delay_env)
+        except ValueError:
+            raise ConfigurationError(
+                f"Invalid NAV_DELAY: '{nav_delay_env}'. Must be a number."
+            )
+        if not (math.isfinite(nav_delay_value) and nav_delay_value >= 0):
+            raise ConfigurationError(
+                f"Invalid NAV_DELAY: '{nav_delay_env}'. "
+                "Must be a non-negative finite number."
+            )
+        config.browser.nav_delay = nav_delay_value
 
     # Custom user agent
     if user_agent_env := os.environ.get(EnvironmentKeys.USER_AGENT):
@@ -289,6 +315,18 @@ def load_from_args(config: AppConfig) -> AppConfig:
     )
 
     parser.add_argument(
+        "--nav-delay",
+        type=nonnegative_float,
+        default=None,
+        metavar="SECONDS",
+        help=(
+            "Pause between section navigations within a scrape (default: 2.0). "
+            "Lower it (e.g. 0.5) to speed up multi-section scrapes, at a higher "
+            "rate-limit risk; 0 disables the pause."
+        ),
+    )
+
+    parser.add_argument(
         "--chrome-path",
         type=str,
         default=None,
@@ -389,6 +427,9 @@ def load_from_args(config: AppConfig) -> AppConfig:
 
     if args.tool_timeout is not None:
         config.server.tool_timeout_seconds = args.tool_timeout
+
+    if args.nav_delay is not None:
+        config.browser.nav_delay = args.nav_delay
 
     if args.chrome_path:
         config.browser.chrome_path = args.chrome_path

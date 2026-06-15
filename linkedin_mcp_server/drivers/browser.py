@@ -157,6 +157,7 @@ async def _feed_auth_succeeds(
                 browser.page,
                 "feed-auth-barrier",
                 extra={"barrier": barrier},
+                capture_screenshot=True,
             )
             await _log_feed_failure_context(browser, barrier)
             return False
@@ -176,6 +177,7 @@ async def _feed_auth_succeeds(
             browser.page,
             "feed-navigation-error",
             extra={"error": f"{type(exc).__name__}: {exc}"},
+            capture_screenshot=True,
         )
         await _log_feed_failure_context(browser, str(exc), exc)
         return False
