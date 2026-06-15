@@ -65,7 +65,7 @@ This opens a browser window where you log in manually (5 minute timeout for 2FA,
 | `LOG_LEVEL` | `WARNING` | Logging level: DEBUG, INFO, WARNING, ERROR |
 | `TIMEOUT` | `5000` | Browser timeout in milliseconds |
 | `TOOL_TIMEOUT` | `180` | Per-tool MCP execution timeout in seconds. Increase further for heavy scrapes (multi-section profiles, cold-start Chromium, slow networks/containers). |
-| `NAV_DELAY` | `2.0` | Seconds to pause between section navigations within a scrape. Lower it (e.g. `0.5`) to speed up multi-section profiles, at a higher rate-limit risk; `0` disables the pause. |
+| `NAV_DELAY` | `1.0` | Seconds to pause between section navigations within a scrape. Lower it (e.g. `0.5`) to speed up multi-section profiles, at a higher rate-limit risk; `0` disables the pause. |
 | `USER_AGENT` | - | Custom browser user agent |
 | `TRANSPORT` | `stdio` | Transport mode: stdio, streamable-http |
 | `HOST` | `127.0.0.1` | HTTP server host (for streamable-http transport) |

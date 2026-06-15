@@ -70,18 +70,28 @@ async def scroll_to_bottom(
 ) -> None:
     """Scroll to the bottom of the page to trigger lazy loading.
 
+    Instead of sleeping a fixed ``pause_time`` after every scroll, each step
+    scrolls then waits for ``document.body.scrollHeight`` to grow, returning as
+    soon as new content renders (often far quicker than ``pause_time``).
+    ``pause_time`` becomes the per-scroll *ceiling*: when the height does not
+    grow within it, the page has no more lazy content and the loop stops.
+
     Args:
         page: Patchright page object
-        pause_time: Time to pause between scrolls (seconds)
+        pause_time: Max time to wait for new content after each scroll (seconds)
         max_scrolls: Maximum number of scroll attempts
     """
+    cap_ms = max(1, int(pause_time * 1000))
     for i in range(max_scrolls):
         previous_height = await page.evaluate("document.body.scrollHeight")
         await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-        await asyncio.sleep(pause_time)
-
-        new_height = await page.evaluate("document.body.scrollHeight")
-        if new_height == previous_height:
+        try:
+            await page.wait_for_function(
+                "(prev) => document.body.scrollHeight > prev",
+                arg=previous_height,
+                timeout=cap_ms,
+            )
+        except PlaywrightTimeoutError:
             logger.debug("Reached bottom after %d scrolls", i + 1)
             break
 

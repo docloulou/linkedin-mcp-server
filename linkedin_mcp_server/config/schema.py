@@ -34,9 +34,10 @@ class BrowserConfig:
     viewport_height: int = 720
     default_timeout: int = 5000  # Milliseconds for page operations
     # Seconds to pause between section navigations within a single scrape. Acts
-    # as anti-rate-limit pacing; lower it to speed up multi-section scrapes at
-    # the cost of a higher throttling/ban risk.
-    nav_delay: float = 2.0
+    # as anti-rate-limit pacing; lower it (e.g. 0.5/0) to speed up multi-section
+    # scrapes at the cost of a higher throttling/ban risk, or raise it to be
+    # more conservative.
+    nav_delay: float = 1.0
     chrome_path: str | None = None  # Path to Chrome/Chromium executable
     user_data_dir: str = "~/.linkedin-mcp/profile"  # Persistent browser profile
     # Remote Chrome DevTools Protocol endpoint (e.g. browser-use). When set, the

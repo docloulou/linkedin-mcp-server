@@ -320,7 +320,7 @@ def load_from_args(config: AppConfig) -> AppConfig:
         default=None,
         metavar="SECONDS",
         help=(
-            "Pause between section navigations within a scrape (default: 2.0). "
+            "Pause between section navigations within a scrape (default: 1.0). "
             "Lower it (e.g. 0.5) to speed up multi-section scrapes, at a higher "
             "rate-limit risk; 0 disables the pause."
         ),

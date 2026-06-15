@@ -27,7 +27,7 @@ class TestBrowserConfig:
             BrowserConfig(slow_mo=-1).validate()
 
     def test_nav_delay_default(self):
-        assert BrowserConfig().nav_delay == 2.0
+        assert BrowserConfig().nav_delay == 1.0
 
     def test_validate_accepts_zero_nav_delay(self):
         BrowserConfig(nav_delay=0).validate()  # No error

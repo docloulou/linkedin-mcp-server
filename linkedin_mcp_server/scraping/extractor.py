@@ -48,8 +48,9 @@ WaitUntil = Literal["commit", "domcontentloaded", "load", "networkidle"]
 
 # Fallback pacing between page navigations when the extractor is constructed
 # without an explicit nav_delay (e.g. unit tests). The server passes
-# BrowserConfig.nav_delay via LinkedInExtractor(nav_delay=...).
-_NAV_DELAY = 2.0
+# BrowserConfig.nav_delay via LinkedInExtractor(nav_delay=...); keep this in
+# sync with BrowserConfig.nav_delay's default.
+_NAV_DELAY = 1.0
 
 # Backoff before retrying a temporarily blocked page
 _RATE_LIMIT_RETRY_DELAY = 5.0
@@ -1517,9 +1518,28 @@ class LinkedInExtractor:
                     target = button.first
                     if not await target.is_visible():
                         break
+                    before_len = await self._page.evaluate(
+                        "() => { const m = document.querySelector('main');"
+                        " return m ? m.innerText.length : 0; }"
+                    )
                     await target.scroll_into_view_if_needed(timeout=2000)
                     await target.click(timeout=2000)
-                    await asyncio.sleep(1.0)
+                    # Adaptive wait: return as soon as the newly loaded rows
+                    # render instead of a fixed sleep. innerText length is a
+                    # locale-independent progress signal. If nothing new loads
+                    # within the cap, the page has no more content — stop.
+                    try:
+                        await self._page.wait_for_function(
+                            "(prev) => { const m = document.querySelector('main');"
+                            " return !!m && m.innerText.length > prev; }",
+                            arg=before_len,
+                            timeout=2500,
+                        )
+                    except PlaywrightTimeoutError:
+                        logger.debug(
+                            "No new detail content after click %d; stopping", i
+                        )
+                        break
                 except PlaywrightTimeoutError:
                     logger.debug("Show more click timed out after %d clicks", i)
                     break
